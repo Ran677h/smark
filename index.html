@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ترتيب اتصالات</title>
+  <style>
+    body {
+      font-family: monospace;
+      background: #fff;
+      color: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    h1 {
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+    textarea, pre {
+      width: 90%;
+      background: #f9f9f9;
+      color: #000;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 10px;
+      margin: 10px 0;
+    }
+    textarea {
+      height: 150px;
+      resize: none;
+    }
+    .btns {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .convert, .save {
+      background: #000;
+      color: #fff;
+    }
+    .convert:hover, .save:hover {
+      background: #444;
+    }
+    .dev, .chan {
+      background: #fff;
+      color: #000;
+      border: 1px solid #000;
+    }
+    .dev:hover, .chan:hover {
+      background: #f0f0f0;
+    }
+  </style>
+</head>
+<body>
+  <h1>ترتيب اتصالات</h1>
+  <textarea id="raw" placeholder="الصق الاتصالات هنا"></textarea>
+  <div class="btns">
+    <button class="convert" onclick="go()">Convert</button>
+    <button class="save" onclick="saveFile()">Save .py</button>
+    <button class="dev" onclick="openDev()">Developer</button>
+    <button class="chan" onclick="openChan()">قناتي</button>
+  </div>
+  <pre id="out"></pre>
+
+  <script>
+    function parse(r) {
+      r = r.replace(/\r\n/g, "\n");
+      let l = r.split("\n"), i = 0;
+      while (i < l.length && !l[i].trim()) i++;
+      let p = l[i].trim().split(" "), m = p[0], path = p[1]; i++;
+      let h = {};
+      while (i < l.length) {
+        let line = l[i++]; if (!line.trim()) break;
+        let [k,v] = line.split(/:(.+)/);
+        h[k.trim()] = v.trim();
+      }
+      let b = l.slice(i).join("\n").trim() || null;
+      let host = h["Host"] || h["host"];
+      let u = /^https?:\/\//i.test(path) ? path : (host ? `https://${host}${path}` : path);
+      return {m,u,h,b};
+    }
+
+    function gen(x) {
+      let hh = {...x.h}; delete hh["Host"]; delete hh["host"];
+      let hdr = Object.entries(hh).map(([k,v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+      let hb = hdr.length ? "{\n" + hdr.join("\n") + "\n}" : "{}";
+      let bb = "None", js = false;
+      if (x.b) {
+        try { bb = "json.loads(r'''"+ JSON.stringify(JSON.parse(x.b), null, 2) +"''')"; js = true; }
+        catch { bb = JSON.stringify(x.b); }
+      }
+      let mc = x.m === "POST" ? "requests.post" : "requests.get";
+      let code = [
+        "import requests, json",
+        `#BY: @SMARK001`,
+        `u = ${JSON.stringify(x.u)}`,
+        `h = ${hb}`,
+        x.b ? `d = ${bb}` : "",
+        js ? `r = ${mc}(u, headers=h, json=d)` : (x.b ? `r = ${mc}(u, headers=h, data=d)` : `r = ${mc}(u, headers=h)`),
+        "print(r.status_code)",
+        "try: print(r.json())",
+        "except: print(r.text)"
+      ].filter(Boolean);
+      return code.join("\n");
+    }
+
+    function go() {
+      let raw = document.getElementById("raw").value;
+      if (!raw.trim()) { alert("Empty!"); return; }
+      let parsed = parse(raw);
+      document.getElementById("out").textContent = gen(parsed);
+    }
+
+    function saveFile() {
+      let code = document.getElementById("out").textContent;
+      if (!code.trim()) { alert("Nothing to save!"); return; }
+      let blob = new Blob([code], {type: "text/x-python"});
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "rSMARK.py";
+      a.click();
+    }
+
+    function openDev() {
+      window.open("https://t.me/SMARK001", "_blank");
+    }
+
+    function openChan() {
+      window.open("https://t.me/pHeadersq", "_blank");
+    }
+  </script>
+</body>
+</html>
